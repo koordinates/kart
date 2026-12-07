@@ -35,9 +35,9 @@ jedi==0.19.2
     # via ipython
 matplotlib-inline==0.2.1
     # via ipython
-msgpack==1.1.2
+msgpack==1.2.4
     # via msgpack-types
-msgpack-types==0.5.0
+msgpack-types==0.8.0
     # via -r dev.in
 mypy==1.18.2
     # via
@@ -59,7 +59,7 @@ ptyprocess==0.7.0
     # via pexpect
 pure-eval==0.2.3
     # via stack-data
-pygments==2.19.2
+pygments==2.21.0
     # via
     #   -c docs.txt
     #   -c requirements.txt
@@ -104,7 +104,7 @@ typing-extensions==4.15.0
     #   mypy
     #   referencing
     #   sqlalchemy-stubs
-urllib3==2.5.0
+urllib3==2.8.0
     # via
     #   -c docs.txt
     #   -c requirements.txt

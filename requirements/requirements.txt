@@ -14,7 +14,7 @@ botocore==1.40.72
     # via
     #   boto3
     #   s3transfer
-certifi==2025.11.12
+certifi==2026.11.20
     # via -r requirements.in
 #cffi==1.16.0
     # via
@@ -58,7 +58,7 @@ pycparser==2.23
     # via cffi
 #pygit2==1.12.1
     # via -r vendor-wheels.txt
-pygments==2.19.2
+pygments==2.21.0
     # via -r requirements.in
 pymysql==1.1.2
     # via -r requirements.in
@@ -90,5 +90,5 @@ tqdm==4.67.1
     # via -r requirements.in
 typing-extensions==4.15.0
     # via referencing
-urllib3==2.5.0
+urllib3==2.8.0
     # via botocore
