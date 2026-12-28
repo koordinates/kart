@@ -2,6 +2,7 @@ import os
 import re
 import subprocess
 
+from kart.exceptions import INVALID_OPERATION
 from kart.repo import KartRepo, LOCKED_GIT_INDEX_CONTENTS
 
 
@@ -80,3 +81,25 @@ def test_failed_clone(tmp_path, cli_runner, chdir):
         assert r.exit_code != 0
 
         assert not (tmp_path / "nonexistent").exists()
+
+
+def test_dubious_ownership(tmp_path, cli_runner, chdir, monkeypatch):
+    # A non-root test can't create a repo owned by another user,
+    # so simulate libgit2's ownership check failing.
+    import pygit2
+
+    repo_path = tmp_path / "test_repo"
+    r = cli_runner.invoke(["init", str(repo_path)])
+    assert r.exit_code == 0, r
+
+    def fake_init(self, path, *args, **kwargs):
+        raise pygit2.GitError(f"repository path '{path}' is not owned by current user")
+
+    monkeypatch.setattr(pygit2.Repository, "__init__", fake_init)
+
+    with chdir(repo_path):
+        r = cli_runner.invoke(["status"])
+    assert r.exit_code == INVALID_OPERATION, r.stderr
+    assert "detected dubious ownership in repository at" in r.stderr
+    assert "kart config --global --add safe.directory" in r.stderr
+    assert "not an existing Kart repository" not in r.stderr

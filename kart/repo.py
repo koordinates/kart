@@ -195,7 +195,14 @@ class KartRepo(pygit2.Repository):
                 # Instructs pygit2 not to look at the working copy or the index.
                 pygit2.GIT_REPOSITORY_OPEN_BARE | pygit2.GIT_REPOSITORY_OPEN_FROM_ENV,
             )
-        except pygit2.GitError:
+        except pygit2.GitError as e:
+            # libgit2 has no specific exception class for GIT_EOWNER.
+            if "not owned by current user" in str(e):
+                raise InvalidOperation(
+                    f"detected dubious ownership in repository at '{path}'\n"
+                    "To add an exception for this directory, call:\n\n"
+                    f"\tkart config --global --add safe.directory '{path}'"
+                ) from e
             raise NotFound("Not an existing Kart repository", exit_code=NO_REPOSITORY)
 
         self.gitdir_path = Path(self.path).resolve()
