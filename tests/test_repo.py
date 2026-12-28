@@ -1,6 +1,9 @@
 import os
 import re
+import shlex
 import subprocess
+
+import pytest
 
 from kart.exceptions import INVALID_OPERATION
 from kart.repo import KartRepo, LOCKED_GIT_INDEX_CONTENTS
@@ -83,12 +86,14 @@ def test_failed_clone(tmp_path, cli_runner, chdir):
         assert not (tmp_path / "nonexistent").exists()
 
 
-def test_dubious_ownership(tmp_path, cli_runner, chdir, monkeypatch):
+@pytest.mark.parametrize("is_windows", [False, True])
+def test_dubious_ownership(is_windows, tmp_path, cli_runner, chdir, monkeypatch):
     # A non-root test can't create a repo owned by another user,
     # so simulate libgit2's ownership check failing.
     import pygit2
+    import kart.repo
 
-    repo_path = tmp_path / "test_repo"
+    repo_path = tmp_path / "test repo"
     r = cli_runner.invoke(["init", str(repo_path)])
     assert r.exit_code == 0, r
 
@@ -96,10 +101,14 @@ def test_dubious_ownership(tmp_path, cli_runner, chdir, monkeypatch):
         raise pygit2.GitError(f"repository path '{path}' is not owned by current user")
 
     monkeypatch.setattr(pygit2.Repository, "__init__", fake_init)
+    monkeypatch.setattr(kart.repo, "is_windows", is_windows)
+
+    gitdir = repo_path.resolve() / ".kart"
+    quoted = f'"{gitdir}"' if is_windows else shlex.quote(str(gitdir))
 
     with chdir(repo_path):
         r = cli_runner.invoke(["status"])
     assert r.exit_code == INVALID_OPERATION, r.stderr
     assert "detected dubious ownership in repository at" in r.stderr
-    assert "kart config --global --add safe.directory" in r.stderr
+    assert f"kart config --global --add safe.directory {quoted}\n" in r.stderr
     assert "not an existing Kart repository" not in r.stderr

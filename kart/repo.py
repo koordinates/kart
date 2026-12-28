@@ -2,6 +2,7 @@ import contextlib
 import logging
 import re
 import os
+import shlex
 import struct
 import sys
 from enum import Enum
@@ -198,10 +199,12 @@ class KartRepo(pygit2.Repository):
         except pygit2.GitError as e:
             # libgit2 has no specific exception class for GIT_EOWNER.
             if "not owned by current user" in str(e):
+                # shlex.quote() is POSIX-only; " isn't legal in Windows paths.
+                quoted_path = f'"{path}"' if is_windows else shlex.quote(str(path))
                 raise InvalidOperation(
                     f"detected dubious ownership in repository at '{path}'\n"
                     "To add an exception for this directory, call:\n\n"
-                    f"\tkart config --global --add safe.directory '{path}'"
+                    f"\tkart config --global --add safe.directory {quoted_path}"
                 ) from e
             raise NotFound("Not an existing Kart repository", exit_code=NO_REPOSITORY)
 
