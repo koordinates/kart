@@ -307,7 +307,15 @@ def data_archive_readonly(request, pytestconfig):
         if path.exists():
             L.info("Found cache at %s", path)
         else:
-            extract_archive(archive_path, path)
+            # Extract to a temp dir and rename it into place, so concurrent xdist
+            # workers never see a partially-extracted archive.
+            tmp_path = root / f"{path.name}.{uuid.uuid4().hex}.tmp"
+            extract_archive(archive_path, tmp_path)
+            try:
+                tmp_path.rename(path)
+            except OSError:
+                # Another worker won the race.
+                shutil.rmtree(tmp_path)
         path /= archive_path.stem
         with chdir_(path):
             yield path
