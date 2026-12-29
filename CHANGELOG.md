@@ -6,21 +6,23 @@ _When adding new entries to the changelog, please include issue/PR numbers where
 
 ## UNRELEASED
 
-- `import`/`export`: Adds support for reading and writing (Geo)Parquet files directly, via GDAL's OGR Parquet driver.
-- `import`: Speeds up importing from any OGR-backed source (Shapefile, Parquet, generic OGR) by caching each field's index instead of re-resolving it by name on every feature.
-- `import`: Adds `--path-encoding`, `--path-levels` and `--path-branches`, which control how features are spread out into trees in the repository. The defaults are unchanged, but datasets with randomly distributed primary keys (eg UUIDs) are generally much more efficiently stored using fewer levels - eg `--path-encoding=hex --path-levels=1 --path-branches=256`. [#1097](https://github.com/koordinates/kart/issues/1097)
-- `log`: Adds `--with-change-counts`. For each dataset changed by a commit, it reports the exact number of features (or tiles) inserted, updated and deleted, and how many features that dataset contains at that commit. [#1127](https://github.com/koordinates/kart/pull/1127), [#1128](https://github.com/koordinates/kart/pull/1128)
-- Adds `libkart`, a native shared library exposing a C API for reading Kart repositories in-process (without invoking the `kart` CLI). It is shipped in the bundle alongside the `kart` executable; see the libkart C API reference in the developer docs. [#1110](https://github.com/koordinates/kart/pull/1110)
-- Add pager support to `diff` and `show` commands. [#1080](https://github.com/koordinates/kart/pull/1080)
-- Piped (non-tty) output is now always UTF-8 on all platforms. Previously text output used the locale codepage on Windows (e.g. cp1252), inconsistent with JSON output (which is always UTF-8). [#1115](https://github.com/koordinates/kart/issues/1115)
-- `export`: Fixed a crash (`KeyError: 'GEOMETRY Z'`) when exporting datasets whose geometry type is the generic `GEOMETRY` with a `Z`, `M`, or `ZM` suffix. [#1063](https://github.com/koordinates/kart/issues/1063)
-- `log`: Fixed `<dataset>:tile` and raw-path filters silently matching nothing for point-cloud and raster datasets. [#1119](https://github.com/koordinates/kart/pull/1119)
-- Update PDAL to 2.10.1. [#1121](https://github.com/koordinates/kart/pull/1121)
-- log: Fixed intermittent empty output when using helper mode. [#1125](https://github.com/koordinates/kart/pull/1125)
-- `commit-files`: Now writes the schema's legend when committing a table dataset's `schema.json`. Previously the legend was left out, so features later committed with that schema couldn't be read back (`KeyError: No data found at rel-path meta/legend/...`). [#1135](https://github.com/koordinates/kart/pull/1135)
-- `fsck`: Now checks that each table dataset has the legends that its schema and features refer to, and reports any that are missing instead of crashing. These checks also run in repositories with no working copy. Also fixed the `git fsck` step, which failed in every repository that has a locked index (all but bare repositories), and whose failure was ignored. [#1136](https://github.com/koordinates/kart/pull/1136)
-- Experimental: attachments (standalone files such as licenses or READMEs, stored alongside or outside datasets) can now be checked out into the file-system working copy, and changes to them are shown by `diff`/`status`, recorded by `commit`, and can be filtered by path or folder - just like dataset changes. This is off by default, so that files already lying around in existing working copies don't suddenly show up as uncommitted changes. Turn it on with `git config kart.workingcopy.attachments true`, or with the env var `X_KART_ATTACHMENTS=1`. [#583](https://github.com/koordinates/kart/issues/583)
-- Repositories owned by another user are now reported as having dubious ownership, with a `safe.directory` hint, instead of as "not an existing Kart repository". [#1141](https://github.com/koordinates/kart/issues/1141)
+### Major changes
+
+- `import`/`export`: Adds (Geo)Parquet support. Also speeds up all OGR-based imports (Shapefile, Parquet, etc).
+- `import`: Adds `--path-encoding`, `--path-levels` and `--path-branches` to control how features are laid out in the repository. Datasets with random primary keys (e.g. UUIDs) are stored much more efficiently with fewer levels, e.g. `--path-encoding=hex --path-levels=1 --path-branches=256`. [#1097](https://github.com/koordinates/kart/issues/1097)
+- `log`: Adds `--with-change-counts`, which shows the number of features or tiles inserted, updated and deleted in each dataset, plus the dataset's total feature count at that commit. [#1127](https://github.com/koordinates/kart/pull/1127), [#1128](https://github.com/koordinates/kart/pull/1128)
+- Adds `libkart`, a shared library with a C API for reading Kart repositories without running the `kart` CLI. It ships in the bundle; see the developer docs. [#1110](https://github.com/koordinates/kart/pull/1110)
+- Experimental: attachments (e.g. licenses or READMEs) can be checked out into the working copy, then diffed, committed and filtered like dataset changes. Off by default; enable with `git config kart.workingcopy.attachments true` or `X_KART_ATTACHMENTS=1`. [#583](https://github.com/koordinates/kart/issues/583)
+
+### Other changes
+
+- `diff`/`show`: Adds pager support. [#1080](https://github.com/koordinates/kart/pull/1080)
+- Piped output is now always UTF-8. Previously Windows used the locale codepage (e.g. cp1252) for text output. [#1115](https://github.com/koordinates/kart/issues/1115)
+- `export`: Fixed a crash with `GEOMETRY Z`/`M`/`ZM` geometry types. [#1063](https://github.com/koordinates/kart/issues/1063)
+- `log`: Fixed tile and raw-path filters matching nothing for point-cloud and raster datasets [#1119](https://github.com/koordinates/kart/pull/1119), and intermittent empty output in helper mode. [#1125](https://github.com/koordinates/kart/pull/1125)
+- `commit-files`: Fixed the schema legend not being written, which made later features unreadable. `fsck` now reports missing legends instead of crashing, and its `git fsck` step now works in non-bare repositories. [#1135](https://github.com/koordinates/kart/pull/1135), [#1136](https://github.com/koordinates/kart/pull/1136)
+- Repositories owned by another user are now reported as "dubious ownership" with a `safe.directory` hint, instead of "not an existing Kart repository". [#1141](https://github.com/koordinates/kart/issues/1141)
+- Updates PDAL to 2.10.1. [#1121](https://github.com/koordinates/kart/pull/1121)
 
 ## 0.17.1
 
