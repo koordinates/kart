@@ -11,6 +11,18 @@ This was was a major overhaul and there may still be documentation or unused sni
 [Building on macOS and Linux](#building-the-development-version-with-cmake-macos-and-linux)\
 [Building on Windows](#building-the-development-version-with-cmake-windows)
 
+
+## LLM-Assisted Contributions
+
+Thoughtfully prepared LLM-assisted contributions will be accepted. Agents may create commits and create a low volume of genuine issues/PRs. However, please keep in mind:
+
+* LLM usage should be disclosed, either by commit-message trailers or in PR description.
+* The human behind the LLM should understand their contribution and be prepared to defend it.
+* Overly large, spammy or poorly-explained contributions will be rejected, and repeat offenders will be blocked.
+* PR description must be readable. If it's a huge wall of claude text, rewrite it using your human writing skills.
+* Submissions should be individual findings by a human. *Don't* put your LLM on "find all issues in this codebase and submit PRs for them."
+* If a human comments on your PR, give them a human response - don't let your LLM reply to humans.
+
 ## Building the development version with CMake (macOS and Linux)
 
 Requirements:

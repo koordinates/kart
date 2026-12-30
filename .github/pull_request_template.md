@@ -8,6 +8,7 @@
 
 ## Checklist:
 
+- [ ] An AI coding assistant produced at least some of the changes in this PR
 - [ ] Have you reviewed your own change?
 - [ ] Have you included test(s)?
 - [ ] Have you updated the [changelog](https://github.com/koordinates/kart/blob/master/CHANGELOG.md)?

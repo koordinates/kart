@@ -33,6 +33,8 @@ For RPM-based distributions, download the .rpm package from the [release page](h
 
 For Kart development see the [Contributing Notes](CONTRIBUTING.md).
 
+In particular note the guidelines there for LLM-assisted contributions.
+
 ## Usage
 
 See the [documentation](https://docs.kartproject.org/en/latest/) for tutorials and reference.
