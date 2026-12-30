@@ -533,9 +533,7 @@ def ogr_to_gpkg_geom(
 
 def geojson_to_gpkg_geom(geojson, **kwargs):
     """Given a GEOJSON geometry, construct a GPKG geometry value."""
-    if not isinstance(geojson, str):
-        json_ogr = json.dumps(geojson)
-
+    json_ogr = geojson if isinstance(geojson, str) else json.dumps(geojson)
     ogr_geom = ogr.CreateGeometryFromJson(json_ogr)
     return ogr_to_gpkg_geom(ogr_geom, **kwargs)
 
