@@ -325,11 +325,12 @@ def estimate_diff_feature_counts(
 
         base_data_tree = get_data_tree(repo, base_ds)
         target_data_tree = get_data_tree(repo, target_ds)
+        ds_accuracy = accuracy
         if (base_ds or target_ds).DATASET_TYPE != "table":
             # point-cloud datasets have a small number of tiles, so we can just count them.
-            accuracy = "exact"
+            ds_accuracy = "exact"
 
-        if accuracy == "exact" and include_wc_diff:
+        if ds_accuracy == "exact" and include_wc_diff:
             # can't really avoid this - to generate an exact count for this diff we have to generate the diff
 
             ds_diff = get_dataset_diff(
@@ -341,7 +342,7 @@ def estimate_diff_feature_counts(
             )
             ds_total = len(ds_diff.get("feature", []))
 
-        elif accuracy == "exact":
+        elif ds_accuracy == "exact":
             # nice, simple, no stats involved. but slow :/
             ds_total = get_exact_diff_blob_count(repo, base_data_tree, target_data_tree)
         else:
@@ -352,7 +353,7 @@ def estimate_diff_feature_counts(
             )
             ds_total = get_approximate_diff_blob_count(
                 repo,
-                accuracy,
+                ds_accuracy,
                 base_data_tree,
                 target_data_tree,
                 dataset_path,
