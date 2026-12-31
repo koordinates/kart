@@ -650,7 +650,7 @@ def fix_codesigning(root_path, make_fatal=False, verbose=False):
         sys.exit(1)
 
     for problem in problems:
-        subprocess.check_call(["codesign", "--remove-signature", path_to_lib])
+        subprocess.check_call(["codesign", "--remove-signature", problem["lib"]])
 
     return MODIFIED
 
