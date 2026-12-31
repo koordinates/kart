@@ -75,6 +75,10 @@ include(PyCreateVirtualEnvironment)
 
 createvirtualenvironment(wheelBuildEnv REQUIREMENTS "wheel")
 
+# `python -m build` installs build tools into a temporary environment. Pin them there too.
+set(WHEEL_BUILD_CONSTRAINTS
+    "PIP_CONSTRAINT=${CMAKE_CURRENT_SOURCE_DIR}/wheel-build-constraints.txt")
+
 # Note that the vcpkg_installed include and library dirs can also be found by directly querying the
 # location of a library eg `get_target_property(GDAL_LIBRARY GDAL::GDAL LOCATION)` but in practice
 # they all resolve to the same place. Setting it up just once for all the wheels saves us some
@@ -126,11 +130,11 @@ library_dirs=${BUILD_WHEEL_LIBRARY_DIRS}
 $<$<NOT:$<PLATFORM_ID:Windows>>:rpath=${CURRENT_PACKAGES_DIR}/lib>
 ")
 
-set(CFFI_WHEEL_VER 1.16.0)
+set(CFFI_WHEEL_VER 2.1.1)
 ExternalProject_Add(
   cffi
-  URL https://files.pythonhosted.org/packages/68/ce/95b0bae7968c65473e1298efb042e10cafc7bafc14d9e4f154008241c91d/cffi-1.16.0.tar.gz
-  URL_HASH SHA256=bcb3ef43e58665bbda2fb198698fcae6776483e0c4a631aa5647806c25e02cc0
+  URL https://files.pythonhosted.org/packages/9e/ef/008a1939e372c06329a3fce4279c02f328488f3526744906eeec3da7ad5f/cffi-2.1.1.tar.gz
+  URL_HASH SHA256=dd31f52ea1086513bb9df30f8fcee9b8918323ae067a3d5b78bc826a000712be
   DOWNLOAD_NO_PROGRESS ON
   BUILD_IN_SOURCE ON
   DEPENDS wheelBuildEnv unofficial::libffi::libffi
@@ -139,8 +143,8 @@ ExternalProject_Add(
   CONFIGURE_COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/cffi-prefix/setup.cfg
                     <SOURCE_DIR>
   BUILD_COMMAND ${CMAKE_COMMAND} -E rm -rf <INSTALL_DIR>/*.whl
-  COMMAND ${CMAKE_COMMAND} -E env LDFLAGS=${WHEEL_LDFLAGS} -- ${wheelBuildEnv_PYTHON} -m build
-          --wheel --outdir <TMP_DIR>/dist
+  COMMAND ${CMAKE_COMMAND} -E env ${WHEEL_BUILD_CONSTRAINTS} LDFLAGS=${WHEEL_LDFLAGS} --
+          ${wheelBuildEnv_PYTHON} -m build --wheel --outdir <TMP_DIR>/dist
   INSTALL_COMMAND ${CMAKE_COMMAND} -E copy
                   <TMP_DIR>/dist/cffi-${CFFI_WHEEL_VER}-${Python3_WHEEL_ID}.whl <INSTALL_DIR>)
 ExternalProject_Get_Property(cffi INSTALL_DIR)
@@ -199,8 +203,8 @@ ExternalProject_Add(
   CONFIGURE_COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/gdal_py-prefix/setup.cfg
                     <SOURCE_DIR>
   BUILD_COMMAND ${CMAKE_COMMAND} -E rm -rf <INSTALL_DIR>/*.whl
-  COMMAND ${CMAKE_COMMAND} -E env LDFLAGS=${WHEEL_LDFLAGS} -- ${wheelBuildEnv_PYTHON} -m build
-          --wheel --outdir <TMP_DIR>/dist
+  COMMAND ${CMAKE_COMMAND} -E env ${WHEEL_BUILD_CONSTRAINTS} LDFLAGS=${WHEEL_LDFLAGS} --
+          ${wheelBuildEnv_PYTHON} -m build --wheel --outdir <TMP_DIR>/dist
   INSTALL_COMMAND ${CMAKE_COMMAND} -E copy
                   <TMP_DIR>/dist/gdal-${GDAL_VERSION}-${Python3_WHEEL_ID}.whl <INSTALL_DIR>)
 ExternalProject_Get_Property(gdal_py INSTALL_DIR)
@@ -241,8 +245,8 @@ ExternalProject_Add(
   CONFIGURE_COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/psycopg2-prefix/setup.cfg
                     <SOURCE_DIR>
   BUILD_COMMAND ${CMAKE_COMMAND} -E rm -rf <INSTALL_DIR>/*.whl
-  COMMAND ${CMAKE_COMMAND} -E env LDFLAGS=${WHEEL_LDFLAGS} -- ${wheelBuildEnv_PYTHON} -m build
-          --wheel --outdir <TMP_DIR>/dist
+  COMMAND ${CMAKE_COMMAND} -E env ${WHEEL_BUILD_CONSTRAINTS} LDFLAGS=${WHEEL_LDFLAGS} --
+          ${wheelBuildEnv_PYTHON} -m build --wheel --outdir <TMP_DIR>/dist
   INSTALL_COMMAND
     ${CMAKE_COMMAND} -E copy <TMP_DIR>/dist/psycopg2-${PYSCOPG2_WHEEL_VER}-${Python3_WHEEL_ID}.whl
     <INSTALL_DIR>)
@@ -303,12 +307,12 @@ include_dirs=${BUILD_WHEEL_INCLUDE_DIRS}
 library_dirs=${BUILD_WHEEL_LIBRARY_DIRS}
 ")
 
-set(PYODBC_WHEEL_VER 5.1.0)
+set(PYODBC_WHEEL_VER 5.5.0)
 ExternalProject_Add(
   pyodbc
   # if you build from a git repository, pyodbc adds +commit0c0ffee to the wheel version
-  URL https://files.pythonhosted.org/packages/d5/5b/a93f7017d4df84c3971cf60ee935149f12e0d1e111febc67ba2e23015a79/pyodbc-5.1.0.tar.gz
-  URL_HASH SHA256=397feee44561a6580be08cedbe986436859563f4bb378f48224655c8e987ea60
+  URL https://files.pythonhosted.org/packages/fb/59/f5ccca0627e6a17de95ed7689276efa172864314ead446f1d0290bf8ef03/pyodbc-5.5.0.tar.gz
+  URL_HASH SHA256=7a78873cac66b2857bf490a24a3e3aada24f839534e97c67e177f691e7d701ac
   DOWNLOAD_NO_PROGRESS ON
   BUILD_IN_SOURCE ON
   DEPENDS wheelBuildEnv ${PYODBC_BUILD_DEPENDS}
@@ -319,7 +323,8 @@ ExternalProject_Add(
   BUILD_COMMAND ${CMAKE_COMMAND} -E rm -rf <INSTALL_DIR>/*.whl
   COMMAND
     ${CMAKE_COMMAND} -E env --modify PATH=path_list_prepend:${ODBC_CONFIG_DIR}
-    LDFLAGS=${WHEEL_LDFLAGS} -- ${wheelBuildEnv_PYTHON} -m build --wheel --outdir <TMP_DIR>/dist
+    ${WHEEL_BUILD_CONSTRAINTS} LDFLAGS=${WHEEL_LDFLAGS} -- ${wheelBuildEnv_PYTHON} -m build --wheel
+    --outdir <TMP_DIR>/dist
   INSTALL_COMMAND ${CMAKE_COMMAND} -E copy
                   <TMP_DIR>/dist/pyodbc-${PYODBC_WHEEL_VER}-${Python3_WHEEL_ID}.whl <INSTALL_DIR>)
 ExternalProject_Get_Property(pyodbc INSTALL_DIR)
@@ -352,8 +357,8 @@ ExternalProject_Add(
   CONFIGURE_COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/pysqlite3-prefix/setup.cfg
                     <SOURCE_DIR>
   BUILD_COMMAND ${CMAKE_COMMAND} -E rm -rf <INSTALL_DIR>/*.whl
-  COMMAND ${CMAKE_COMMAND} -E env LDFLAGS=${WHEEL_LDFLAGS} -- ${wheelBuildEnv_PYTHON} -m build
-          --wheel --outdir <TMP_DIR>/dist
+  COMMAND ${CMAKE_COMMAND} -E env ${WHEEL_BUILD_CONSTRAINTS} LDFLAGS=${WHEEL_LDFLAGS} --
+          ${wheelBuildEnv_PYTHON} -m build --wheel --outdir <TMP_DIR>/dist
   INSTALL_COMMAND
     ${CMAKE_COMMAND} -E copy
     <TMP_DIR>/dist/pysqlite3-${PYSQLITE3_WHEEL_VER}-${Python3_WHEEL_ID}.whl <INSTALL_DIR>)
@@ -364,15 +369,15 @@ list(APPEND WHEEL_LIST ${INSTALL_DIR}/pysqlite3-${PYSQLITE3_WHEEL_VER}-${Python3
 # cryptography wheel
 #
 
-createvirtualenvironment(cryptographyWheelBuildEnv REQUIREMENTS wheel ${CFFI_WHEEL} setuptools_rust)
+createvirtualenvironment(cryptographyWheelBuildEnv REQUIREMENTS wheel ${CFFI_WHEEL} maturin==1.17.3)
 add_dependencies(cryptographyWheelBuildEnv cffi)
 
 include(FindRust)
 find_package(OpenSSL REQUIRED)
-find_package(Rust 1.41 REQUIRED)
+find_package(Rust 1.85 REQUIRED)
 cmake_path(GET RUST_EXECUTABLE PARENT_PATH RUST_DIR)
 
-set(CRYPTOGRAPHY_WHEEL_VER 41.0.4)
+set(CRYPTOGRAPHY_WHEEL_VER 51.0.1)
 ExternalProject_Add(
   cryptography
   GIT_REPOSITORY https://github.com/pyca/cryptography.git
@@ -382,13 +387,16 @@ ExternalProject_Add(
   DEPENDS cryptographyWheelBuildEnv OpenSSL::SSL OpenSSL::Crypto
   EXCLUDE_FROM_ALL ON
   CONFIGURE_COMMAND ""
-  BUILD_COMMAND ${CMAKE_COMMAND} -E rm -rf <INSTALL_DIR>/*.whl
+  BUILD_COMMAND ${CMAKE_COMMAND} -E rm -rf <INSTALL_DIR>/*.whl <TMP_DIR>/dist
   COMMAND
     ${CMAKE_COMMAND} -E env OPENSSL_LIB_DIR=${CURRENT_PACKAGES_DIR}/lib
     OPENSSL_INCLUDE_DIR=${CURRENT_PACKAGES_DIR}/include LDFLAGS=${WHEEL_LDFLAGS}
     RUSTFLAGS=-C\ link-arg=-Wl,-headerpad_max_install_names --modify
     PATH=path_list_prepend:${RUST_DIR} -- ${cryptographyWheelBuildEnv_PIP} wheel --no-binary :all:
     --no-build-isolation --no-deps --no-index --wheel-dir <TMP_DIR>/dist .
+  COMMAND
+    ${CMAKE_COMMAND} -DPYTHON=${cryptographyWheelBuildEnv_PYTHON_EXE} -DWHEEL_ID=${Python3_WHEEL_ID}
+    -DWHEEL_DIR=<TMP_DIR>/dist -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/retag_wheel.cmake
   INSTALL_COMMAND
     ${CMAKE_COMMAND} -E copy
     <TMP_DIR>/dist/cryptography-${CRYPTOGRAPHY_WHEEL_VER}-${Python3_WHEEL_ID}.whl <INSTALL_DIR>)
@@ -549,10 +557,9 @@ else()
       "prefix=/"
       "V=1"
       "CC=${CMAKE_C_COMPILER}"
-      # Git 2.47 predates C23; newer glibc/GCC default to a dialect where
-      # C23 keywords/macros like `thread_local` and `unreachable()` collide
-      # with git's own identifiers of the same name. Pin an older C dialect
-      # for git's own build so those aren't reserved.
+      # Git 2.47 predates C23; newer glibc/GCC default to a dialect where C23 keywords/macros like
+      # `thread_local` and `unreachable()` collide with git's own identifiers of the same name. Pin
+      # an older C dialect for git's own build so those aren't reserved.
       "CFLAGS=-std=gnu17"
       "NO_GETTEXT=YesPlease"
       "INSTALL_SYMLINKS=1"

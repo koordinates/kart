@@ -1,8 +1,8 @@
-cffi==1.16.0
-cryptography==50.0.0
-gdal==3.13.1
+cffi==2.1.1
+cryptography==51.0.1
+gdal==3.11.4
 psycopg2==2.9.9
 pygit2==1.12.1
-pyodbc==5.1.0
+pyodbc==5.5.0
 pysqlite3==0.5.2
 reflink==0.2.2
