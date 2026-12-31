@@ -22,5 +22,5 @@ platformdirs
 
 # these are only here for dependencies, we build them in vcpkg-vendor,
 # and they're removed by CMake from the final requirements.txt files.
-# versions come from vcpkg-vendor/CMakeLists.txt
+# vcpkg-vendor/CMakeLists.txt gets the versions to build from here too.
 -r vendor-wheels.txt

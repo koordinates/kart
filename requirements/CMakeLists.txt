@@ -21,8 +21,7 @@ set(WHEEL_DEPS
     cffi
     pysqlite3
     reflink
-    # pyodbc: this is OS-qualified already in requirements.in
-)
+    pyodbc)
 
 set(PIP_COMPILE_COMMAND
     ${CMAKE_COMMAND} -E env CUSTOM_COMPILE_COMMAND="cmake --build build --target py-requirements"

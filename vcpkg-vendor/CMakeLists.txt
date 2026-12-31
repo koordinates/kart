@@ -69,6 +69,21 @@ include(PyCreateVirtualEnvironment)
 # PYTHON WHEELS
 # ##################################################################################################
 
+# Set <NAME>_WHEEL_VER (eg: CFFI_WHEEL_VER) from vendor-wheels.txt, which Dependabot updates.
+set(VENDOR_WHEELS_TXT ${CMAKE_CURRENT_SOURCE_DIR}/../requirements/vendor-wheels.txt)
+set_property(
+  DIRECTORY
+  APPEND
+  PROPERTY CMAKE_CONFIGURE_DEPENDS ${VENDOR_WHEELS_TXT})
+file(STRINGS ${VENDOR_WHEELS_TXT} vendorWheels REGEX "==")
+foreach(vendorWheel IN LISTS vendorWheels)
+  if(NOT vendorWheel MATCHES "^([a-z0-9]+)==([0-9.]+)$")
+    message(FATAL_ERROR "Can't parse '${vendorWheel}' in ${VENDOR_WHEELS_TXT}")
+  endif()
+  string(TOUPPER ${CMAKE_MATCH_1} vendorWheelName)
+  set(${vendorWheelName}_WHEEL_VER ${CMAKE_MATCH_2})
+endforeach()
+
 #
 # Wheel build environment
 #
@@ -130,11 +145,9 @@ library_dirs=${BUILD_WHEEL_LIBRARY_DIRS}
 $<$<NOT:$<PLATFORM_ID:Windows>>:rpath=${CURRENT_PACKAGES_DIR}/lib>
 ")
 
-set(CFFI_WHEEL_VER 2.1.1)
 ExternalProject_Add(
   cffi
-  URL https://files.pythonhosted.org/packages/9e/ef/008a1939e372c06329a3fce4279c02f328488f3526744906eeec3da7ad5f/cffi-2.1.1.tar.gz
-  URL_HASH SHA256=dd31f52ea1086513bb9df30f8fcee9b8918323ae067a3d5b78bc826a000712be
+  URL https://pypi.org/packages/source/c/cffi/cffi-${CFFI_WHEEL_VER}.tar.gz
   DOWNLOAD_NO_PROGRESS ON
   BUILD_IN_SOURCE ON
   DEPENDS wheelBuildEnv unofficial::libffi::libffi
@@ -173,6 +186,9 @@ libraries=gdal
 gdal_config=${CURRENT_PACKAGES_DIR}/tools/gdal/gdal-config
 ")
 
+if(NOT GDAL_VERSION VERSION_EQUAL GDAL_WHEEL_VER)
+  message(FATAL_ERROR "GDAL is v${GDAL_VERSION}, but vendor-wheels.txt has v${GDAL_WHEEL_VER}")
+endif()
 message(STATUS "GDAL: Will download & build Python bindings for v${GDAL_VERSION}")
 
 if(MACOS)
@@ -232,11 +248,9 @@ pg_config=${PG_CONFIG_EXE}
 define=
 ")
 
-set(PYSCOPG2_WHEEL_VER 2.9.9)
 ExternalProject_Add(
   psycopg2
-  URL https://files.pythonhosted.org/packages/c9/5e/dc6acaf46d78979d6b03458b7a1618a68e152a6776fce95daac5e0f0301b/psycopg2-2.9.9.tar.gz
-  URL_HASH SHA256=d1454bde93fb1e224166811694d600e746430c006fbb031ea06ecc2ea41bf156
+  URL https://pypi.org/packages/source/p/psycopg2/psycopg2-${PSYCOPG2_WHEEL_VER}.tar.gz
   DOWNLOAD_NO_PROGRESS ON
   BUILD_IN_SOURCE ON
   DEPENDS wheelBuildEnv PostgreSQL::PostgreSQL
@@ -248,10 +262,10 @@ ExternalProject_Add(
   COMMAND ${CMAKE_COMMAND} -E env ${WHEEL_BUILD_CONSTRAINTS} LDFLAGS=${WHEEL_LDFLAGS} --
           ${wheelBuildEnv_PYTHON} -m build --wheel --outdir <TMP_DIR>/dist
   INSTALL_COMMAND
-    ${CMAKE_COMMAND} -E copy <TMP_DIR>/dist/psycopg2-${PYSCOPG2_WHEEL_VER}-${Python3_WHEEL_ID}.whl
+    ${CMAKE_COMMAND} -E copy <TMP_DIR>/dist/psycopg2-${PSYCOPG2_WHEEL_VER}-${Python3_WHEEL_ID}.whl
     <INSTALL_DIR>)
 ExternalProject_Get_Property(psycopg2 INSTALL_DIR)
-list(APPEND WHEEL_LIST ${INSTALL_DIR}/psycopg2-${PYSCOPG2_WHEEL_VER}-${Python3_WHEEL_ID}.whl)
+list(APPEND WHEEL_LIST ${INSTALL_DIR}/psycopg2-${PSYCOPG2_WHEEL_VER}-${Python3_WHEEL_ID}.whl)
 
 #
 # pygit2 wheel
@@ -269,7 +283,6 @@ include_dirs=${BUILD_WHEEL_INCLUDE_DIRS}
 library_dirs=${BUILD_WHEEL_LIBRARY_DIRS}
 ")
 
-set(PYGIT2_WHEEL_VER 1.12.1)
 ExternalProject_Add(
   pygit2
   GIT_REPOSITORY https://github.com/koordinates/pygit2.git
@@ -307,12 +320,10 @@ include_dirs=${BUILD_WHEEL_INCLUDE_DIRS}
 library_dirs=${BUILD_WHEEL_LIBRARY_DIRS}
 ")
 
-set(PYODBC_WHEEL_VER 5.5.0)
 ExternalProject_Add(
   pyodbc
   # if you build from a git repository, pyodbc adds +commit0c0ffee to the wheel version
-  URL https://files.pythonhosted.org/packages/fb/59/f5ccca0627e6a17de95ed7689276efa172864314ead446f1d0290bf8ef03/pyodbc-5.5.0.tar.gz
-  URL_HASH SHA256=7a78873cac66b2857bf490a24a3e3aada24f839534e97c67e177f691e7d701ac
+  URL https://pypi.org/packages/source/p/pyodbc/pyodbc-${PYODBC_WHEEL_VER}.tar.gz
   DOWNLOAD_NO_PROGRESS ON
   BUILD_IN_SOURCE ON
   DEPENDS wheelBuildEnv ${PYODBC_BUILD_DEPENDS}
@@ -343,8 +354,6 @@ file(
 include_dirs=${BUILD_WHEEL_INCLUDE_DIRS}
 library_dirs=${BUILD_WHEEL_LIBRARY_DIRS}
 ")
-
-set(PYSQLITE3_WHEEL_VER 0.5.2)
 
 ExternalProject_Add(
   pysqlite3
@@ -377,7 +386,6 @@ find_package(OpenSSL REQUIRED)
 find_package(Rust 1.85 REQUIRED)
 cmake_path(GET RUST_EXECUTABLE PARENT_PATH RUST_DIR)
 
-set(CRYPTOGRAPHY_WHEEL_VER 51.0.1)
 ExternalProject_Add(
   cryptography
   GIT_REPOSITORY https://github.com/pyca/cryptography.git
@@ -411,12 +419,9 @@ list(APPEND WHEEL_LIST
 createvirtualenvironment(reflinkWheelBuildEnv REQUIREMENTS wheel ${CFFI_WHEEL} pytest-runner)
 add_dependencies(reflinkWheelBuildEnv cffi)
 
-set(REFLINK_WHEEL_VER 0.2.2)
-
 ExternalProject_Add(
   reflink
-  URL https://files.pythonhosted.org/packages/63/47/b503f286378336aa6d2fd3caad10633bb79f3bc6256f1f2f9102dacb3c98/reflink-0.2.2.tar.gz
-  URL_HASH SHA256=882375ee7319275ae5f6a6a1287406365dac1e9643b91ad10e5187d3f84253bd
+  URL https://pypi.org/packages/source/r/reflink/reflink-${REFLINK_WHEEL_VER}.tar.gz
   DOWNLOAD_NO_PROGRESS ON
   BUILD_IN_SOURCE ON
   DEPENDS reflinkWheelBuildEnv

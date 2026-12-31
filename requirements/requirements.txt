@@ -62,7 +62,7 @@ pygments==2.21.0
     # via -r requirements.in
 pymysql==1.1.2
     # via -r requirements.in
-pyodbc==5.5.0
+#pyodbc==5.5.0
     # via -r vendor-wheels.txt
 #pysqlite3==0.5.2
     # via -r vendor-wheels.txt
