@@ -69,7 +69,8 @@ include(PyCreateVirtualEnvironment)
 # PYTHON WHEELS
 # ##################################################################################################
 
-# Set <NAME>_WHEEL_VER (eg: CFFI_WHEEL_VER) from vendor-wheels.txt, which Dependabot updates.
+# Set <NAME>_WHEEL_VER and <NAME>_WHEEL_HASHES (eg: CFFI_WHEEL_VER) from vendor-wheels.txt, which
+# Dependabot updates.
 set(VENDOR_WHEELS_TXT ${CMAKE_CURRENT_SOURCE_DIR}/../requirements/vendor-wheels.txt)
 set_property(
   DIRECTORY
@@ -77,12 +78,41 @@ set_property(
   PROPERTY CMAKE_CONFIGURE_DEPENDS ${VENDOR_WHEELS_TXT})
 file(STRINGS ${VENDOR_WHEELS_TXT} vendorWheels REGEX "==")
 foreach(vendorWheel IN LISTS vendorWheels)
-  if(NOT vendorWheel MATCHES "^([a-z0-9]+)==([0-9.]+)$")
+  if(NOT vendorWheel MATCHES "^([a-z0-9]+)==([0-9.]+)(( +--hash=sha256:[0-9a-f]+)*)$")
     message(FATAL_ERROR "Can't parse '${vendorWheel}' in ${VENDOR_WHEELS_TXT}")
   endif()
   string(TOUPPER ${CMAKE_MATCH_1} vendorWheelName)
   set(${vendorWheelName}_WHEEL_VER ${CMAKE_MATCH_2})
+  string(REGEX MATCHALL "[0-9a-f]+( |$)" vendorWheelHashes "${CMAKE_MATCH_3}")
+  list(TRANSFORM vendorWheelHashes STRIP)
+  set(${vendorWheelName}_WHEEL_HASHES ${vendorWheelHashes})
 endforeach()
+
+# Download a package's source from PyPI, and set <NAME>_SDIST to its path. Dependabot lists the
+# hashes of all of a release's files, so the source has to match any one of them. ExternalProject's
+# URL_HASH only takes one.
+function(download_sdist NAME)
+  string(TOUPPER ${NAME} nameUpper)
+  string(SUBSTRING ${NAME} 0 1 initial)
+  set(filename ${NAME}-${${nameUpper}_WHEEL_VER}.tar.gz)
+  set(sdist ${CMAKE_CURRENT_BINARY_DIR}/sdists/${filename})
+  if(NOT EXISTS ${sdist})
+    file(DOWNLOAD https://pypi.org/packages/source/${initial}/${NAME}/${filename} ${sdist}
+         STATUS status)
+    if(NOT status MATCHES "^0;")
+      file(REMOVE ${sdist})
+      message(FATAL_ERROR "Couldn't download ${filename}: ${status}")
+    endif()
+  endif()
+  file(SHA256 ${sdist} hash)
+  if(NOT hash IN_LIST ${nameUpper}_WHEEL_HASHES)
+    file(REMOVE ${sdist})
+    message(FATAL_ERROR "${filename} has SHA256 ${hash}, which isn't in ${VENDOR_WHEELS_TXT}")
+  endif()
+  set(${nameUpper}_SDIST
+      ${sdist}
+      PARENT_SCOPE)
+endfunction()
 
 #
 # Wheel build environment
@@ -145,10 +175,10 @@ library_dirs=${BUILD_WHEEL_LIBRARY_DIRS}
 $<$<NOT:$<PLATFORM_ID:Windows>>:rpath=${CURRENT_PACKAGES_DIR}/lib>
 ")
 
+download_sdist(cffi)
 ExternalProject_Add(
   cffi
-  URL https://pypi.org/packages/source/c/cffi/cffi-${CFFI_WHEEL_VER}.tar.gz
-  DOWNLOAD_NO_PROGRESS ON
+  URL ${CFFI_SDIST}
   BUILD_IN_SOURCE ON
   DEPENDS wheelBuildEnv unofficial::libffi::libffi
   EXCLUDE_FROM_ALL ON
@@ -248,10 +278,10 @@ pg_config=${PG_CONFIG_EXE}
 define=
 ")
 
+download_sdist(psycopg2)
 ExternalProject_Add(
   psycopg2
-  URL https://pypi.org/packages/source/p/psycopg2/psycopg2-${PSYCOPG2_WHEEL_VER}.tar.gz
-  DOWNLOAD_NO_PROGRESS ON
+  URL ${PSYCOPG2_SDIST}
   BUILD_IN_SOURCE ON
   DEPENDS wheelBuildEnv PostgreSQL::PostgreSQL
   EXCLUDE_FROM_ALL ON
@@ -320,11 +350,11 @@ include_dirs=${BUILD_WHEEL_INCLUDE_DIRS}
 library_dirs=${BUILD_WHEEL_LIBRARY_DIRS}
 ")
 
+download_sdist(pyodbc)
 ExternalProject_Add(
   pyodbc
   # if you build from a git repository, pyodbc adds +commit0c0ffee to the wheel version
-  URL https://pypi.org/packages/source/p/pyodbc/pyodbc-${PYODBC_WHEEL_VER}.tar.gz
-  DOWNLOAD_NO_PROGRESS ON
+  URL ${PYODBC_SDIST}
   BUILD_IN_SOURCE ON
   DEPENDS wheelBuildEnv ${PYODBC_BUILD_DEPENDS}
   EXCLUDE_FROM_ALL ON
@@ -419,10 +449,10 @@ list(APPEND WHEEL_LIST
 createvirtualenvironment(reflinkWheelBuildEnv REQUIREMENTS wheel ${CFFI_WHEEL} pytest-runner)
 add_dependencies(reflinkWheelBuildEnv cffi)
 
+download_sdist(reflink)
 ExternalProject_Add(
   reflink
-  URL https://pypi.org/packages/source/r/reflink/reflink-${REFLINK_WHEEL_VER}.tar.gz
-  DOWNLOAD_NO_PROGRESS ON
+  URL ${REFLINK_SDIST}
   BUILD_IN_SOURCE ON
   DEPENDS reflinkWheelBuildEnv
   EXCLUDE_FROM_ALL ON

@@ -1,8 +1,8 @@
-cffi==2.1.1
+cffi==2.1.1 --hash=sha256:dd31f52ea1086513bb9df30f8fcee9b8918323ae067a3d5b78bc826a000712be
 cryptography==51.0.1
 gdal==3.11.4
-psycopg2==2.9.9
+psycopg2==2.9.9 --hash=sha256:d1454bde93fb1e224166811694d600e746430c006fbb031ea06ecc2ea41bf156
 pygit2==1.12.1
-pyodbc==5.5.0
+pyodbc==5.5.0 --hash=sha256:7a78873cac66b2857bf490a24a3e3aada24f839534e97c67e177f691e7d701ac
 pysqlite3==0.5.2
-reflink==0.2.2
+reflink==0.2.2 --hash=sha256:882375ee7319275ae5f6a6a1287406365dac1e9643b91ad10e5187d3f84253bd
