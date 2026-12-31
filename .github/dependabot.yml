@@ -32,3 +32,14 @@ updates:
   registries:
   - python-index-devpi-kx-gd-root-dev-simple
   - python-index-devpi-kx-gd-root-wheels-simple
+- package-ecosystem: pip
+  directory: "/requirements"
+  schedule:
+    interval: daily
+  # Security updates only
+  open-pull-requests-limit: 0
+  ignore:
+  # Has to match the GDAL library version from vcpkg
+  - dependency-name: gdal
+  # Built from our fork
+  - dependency-name: pygit2

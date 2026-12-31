@@ -24,6 +24,7 @@ _When adding new entries to the changelog, please include issue/PR numbers where
 - Repositories owned by another user are now reported as "dubious ownership" with a `safe.directory` hint, instead of "not an existing Kart repository". [#1141](https://github.com/koordinates/kart/issues/1141)
 - Linux and macOS installers and installs are much smaller. The bundled Git no longer includes `git daemon`, `git http-backend` or `git imap-send`.
 - Updates PDAL to 2.10.1. [#1121](https://github.com/koordinates/kart/pull/1121)
+- Updates bundled `cryptography` from 41.0.4 to 51.0.1, for security fixes. Also updates `cffi` and `pyodbc`.
 
 ## 0.17.1
 

@@ -256,7 +256,9 @@ def data_archive(request, tmp_path_factory):
 
     @contextlib.contextmanager
     def ctx(name):
-        extract_dir = tmp_path_factory.mktemp(request.node.name, numbered=True)
+        # Test names can contain characters that Windows doesn't allow in paths, eg ":"
+        dir_name = re.sub(r"\W", "_", request.node.name)
+        extract_dir = tmp_path_factory.mktemp(dir_name, numbered=True)
         cleanup = True
         try:
             d = extract_archive(name, extract_dir)

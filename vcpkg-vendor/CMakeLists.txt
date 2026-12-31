@@ -69,11 +69,60 @@ include(PyCreateVirtualEnvironment)
 # PYTHON WHEELS
 # ##################################################################################################
 
+# Set <NAME>_WHEEL_VER and <NAME>_WHEEL_HASHES (eg: CFFI_WHEEL_VER) from vendor-wheels.txt, which
+# Dependabot updates.
+set(VENDOR_WHEELS_TXT ${CMAKE_CURRENT_SOURCE_DIR}/../requirements/vendor-wheels.txt)
+set_property(
+  DIRECTORY
+  APPEND
+  PROPERTY CMAKE_CONFIGURE_DEPENDS ${VENDOR_WHEELS_TXT})
+file(STRINGS ${VENDOR_WHEELS_TXT} vendorWheels REGEX "==")
+foreach(vendorWheel IN LISTS vendorWheels)
+  if(NOT vendorWheel MATCHES "^([a-z0-9]+)==([0-9.]+)(( +--hash=sha256:[0-9a-f]+)*)$")
+    message(FATAL_ERROR "Can't parse '${vendorWheel}' in ${VENDOR_WHEELS_TXT}")
+  endif()
+  string(TOUPPER ${CMAKE_MATCH_1} vendorWheelName)
+  set(${vendorWheelName}_WHEEL_VER ${CMAKE_MATCH_2})
+  string(REGEX MATCHALL "[0-9a-f]+( |$)" vendorWheelHashes "${CMAKE_MATCH_3}")
+  list(TRANSFORM vendorWheelHashes STRIP)
+  set(${vendorWheelName}_WHEEL_HASHES ${vendorWheelHashes})
+endforeach()
+
+# Download a package's source from PyPI, and set <NAME>_SDIST to its path. Dependabot lists the
+# hashes of all of a release's files, so the source has to match any one of them. ExternalProject's
+# URL_HASH only takes one.
+function(download_sdist NAME)
+  string(TOUPPER ${NAME} nameUpper)
+  string(SUBSTRING ${NAME} 0 1 initial)
+  set(filename ${NAME}-${${nameUpper}_WHEEL_VER}.tar.gz)
+  set(sdist ${CMAKE_CURRENT_BINARY_DIR}/sdists/${filename})
+  if(NOT EXISTS ${sdist})
+    file(DOWNLOAD https://pypi.org/packages/source/${initial}/${NAME}/${filename} ${sdist}
+         STATUS status)
+    if(NOT status MATCHES "^0;")
+      file(REMOVE ${sdist})
+      message(FATAL_ERROR "Couldn't download ${filename}: ${status}")
+    endif()
+  endif()
+  file(SHA256 ${sdist} hash)
+  if(NOT hash IN_LIST ${nameUpper}_WHEEL_HASHES)
+    file(REMOVE ${sdist})
+    message(FATAL_ERROR "${filename} has SHA256 ${hash}, which isn't in ${VENDOR_WHEELS_TXT}")
+  endif()
+  set(${nameUpper}_SDIST
+      ${sdist}
+      PARENT_SCOPE)
+endfunction()
+
 #
 # Wheel build environment
 #
 
 createvirtualenvironment(wheelBuildEnv REQUIREMENTS "wheel")
+
+# `python -m build` installs build tools into a temporary environment. Pin them there too.
+set(WHEEL_BUILD_CONSTRAINTS
+    "PIP_CONSTRAINT=${CMAKE_CURRENT_SOURCE_DIR}/wheel-build-constraints.txt")
 
 # Note that the vcpkg_installed include and library dirs can also be found by directly querying the
 # location of a library eg `get_target_property(GDAL_LIBRARY GDAL::GDAL LOCATION)` but in practice
@@ -126,12 +175,10 @@ library_dirs=${BUILD_WHEEL_LIBRARY_DIRS}
 $<$<NOT:$<PLATFORM_ID:Windows>>:rpath=${CURRENT_PACKAGES_DIR}/lib>
 ")
 
-set(CFFI_WHEEL_VER 1.16.0)
+download_sdist(cffi)
 ExternalProject_Add(
   cffi
-  URL https://files.pythonhosted.org/packages/68/ce/95b0bae7968c65473e1298efb042e10cafc7bafc14d9e4f154008241c91d/cffi-1.16.0.tar.gz
-  URL_HASH SHA256=bcb3ef43e58665bbda2fb198698fcae6776483e0c4a631aa5647806c25e02cc0
-  DOWNLOAD_NO_PROGRESS ON
+  URL ${CFFI_SDIST}
   BUILD_IN_SOURCE ON
   DEPENDS wheelBuildEnv unofficial::libffi::libffi
   EXCLUDE_FROM_ALL ON
@@ -139,8 +186,8 @@ ExternalProject_Add(
   CONFIGURE_COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/cffi-prefix/setup.cfg
                     <SOURCE_DIR>
   BUILD_COMMAND ${CMAKE_COMMAND} -E rm -rf <INSTALL_DIR>/*.whl
-  COMMAND ${CMAKE_COMMAND} -E env LDFLAGS=${WHEEL_LDFLAGS} -- ${wheelBuildEnv_PYTHON} -m build
-          --wheel --outdir <TMP_DIR>/dist
+  COMMAND ${CMAKE_COMMAND} -E env ${WHEEL_BUILD_CONSTRAINTS} LDFLAGS=${WHEEL_LDFLAGS} --
+          ${wheelBuildEnv_PYTHON} -m build --wheel --outdir <TMP_DIR>/dist
   INSTALL_COMMAND ${CMAKE_COMMAND} -E copy
                   <TMP_DIR>/dist/cffi-${CFFI_WHEEL_VER}-${Python3_WHEEL_ID}.whl <INSTALL_DIR>)
 ExternalProject_Get_Property(cffi INSTALL_DIR)
@@ -169,6 +216,9 @@ libraries=gdal
 gdal_config=${CURRENT_PACKAGES_DIR}/tools/gdal/gdal-config
 ")
 
+if(NOT GDAL_VERSION VERSION_EQUAL GDAL_WHEEL_VER)
+  message(FATAL_ERROR "GDAL is v${GDAL_VERSION}, but vendor-wheels.txt has v${GDAL_WHEEL_VER}")
+endif()
 message(STATUS "GDAL: Will download & build Python bindings for v${GDAL_VERSION}")
 
 if(MACOS)
@@ -199,8 +249,8 @@ ExternalProject_Add(
   CONFIGURE_COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/gdal_py-prefix/setup.cfg
                     <SOURCE_DIR>
   BUILD_COMMAND ${CMAKE_COMMAND} -E rm -rf <INSTALL_DIR>/*.whl
-  COMMAND ${CMAKE_COMMAND} -E env LDFLAGS=${WHEEL_LDFLAGS} -- ${wheelBuildEnv_PYTHON} -m build
-          --wheel --outdir <TMP_DIR>/dist
+  COMMAND ${CMAKE_COMMAND} -E env ${WHEEL_BUILD_CONSTRAINTS} LDFLAGS=${WHEEL_LDFLAGS} --
+          ${wheelBuildEnv_PYTHON} -m build --wheel --outdir <TMP_DIR>/dist
   INSTALL_COMMAND ${CMAKE_COMMAND} -E copy
                   <TMP_DIR>/dist/gdal-${GDAL_VERSION}-${Python3_WHEEL_ID}.whl <INSTALL_DIR>)
 ExternalProject_Get_Property(gdal_py INSTALL_DIR)
@@ -228,12 +278,10 @@ pg_config=${PG_CONFIG_EXE}
 define=
 ")
 
-set(PYSCOPG2_WHEEL_VER 2.9.9)
+download_sdist(psycopg2)
 ExternalProject_Add(
   psycopg2
-  URL https://files.pythonhosted.org/packages/c9/5e/dc6acaf46d78979d6b03458b7a1618a68e152a6776fce95daac5e0f0301b/psycopg2-2.9.9.tar.gz
-  URL_HASH SHA256=d1454bde93fb1e224166811694d600e746430c006fbb031ea06ecc2ea41bf156
-  DOWNLOAD_NO_PROGRESS ON
+  URL ${PSYCOPG2_SDIST}
   BUILD_IN_SOURCE ON
   DEPENDS wheelBuildEnv PostgreSQL::PostgreSQL
   EXCLUDE_FROM_ALL ON
@@ -241,13 +289,13 @@ ExternalProject_Add(
   CONFIGURE_COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/psycopg2-prefix/setup.cfg
                     <SOURCE_DIR>
   BUILD_COMMAND ${CMAKE_COMMAND} -E rm -rf <INSTALL_DIR>/*.whl
-  COMMAND ${CMAKE_COMMAND} -E env LDFLAGS=${WHEEL_LDFLAGS} -- ${wheelBuildEnv_PYTHON} -m build
-          --wheel --outdir <TMP_DIR>/dist
+  COMMAND ${CMAKE_COMMAND} -E env ${WHEEL_BUILD_CONSTRAINTS} LDFLAGS=${WHEEL_LDFLAGS} --
+          ${wheelBuildEnv_PYTHON} -m build --wheel --outdir <TMP_DIR>/dist
   INSTALL_COMMAND
-    ${CMAKE_COMMAND} -E copy <TMP_DIR>/dist/psycopg2-${PYSCOPG2_WHEEL_VER}-${Python3_WHEEL_ID}.whl
+    ${CMAKE_COMMAND} -E copy <TMP_DIR>/dist/psycopg2-${PSYCOPG2_WHEEL_VER}-${Python3_WHEEL_ID}.whl
     <INSTALL_DIR>)
 ExternalProject_Get_Property(psycopg2 INSTALL_DIR)
-list(APPEND WHEEL_LIST ${INSTALL_DIR}/psycopg2-${PYSCOPG2_WHEEL_VER}-${Python3_WHEEL_ID}.whl)
+list(APPEND WHEEL_LIST ${INSTALL_DIR}/psycopg2-${PSYCOPG2_WHEEL_VER}-${Python3_WHEEL_ID}.whl)
 
 #
 # pygit2 wheel
@@ -265,7 +313,6 @@ include_dirs=${BUILD_WHEEL_INCLUDE_DIRS}
 library_dirs=${BUILD_WHEEL_LIBRARY_DIRS}
 ")
 
-set(PYGIT2_WHEEL_VER 1.12.1)
 ExternalProject_Add(
   pygit2
   GIT_REPOSITORY https://github.com/koordinates/pygit2.git
@@ -303,13 +350,11 @@ include_dirs=${BUILD_WHEEL_INCLUDE_DIRS}
 library_dirs=${BUILD_WHEEL_LIBRARY_DIRS}
 ")
 
-set(PYODBC_WHEEL_VER 5.1.0)
+download_sdist(pyodbc)
 ExternalProject_Add(
   pyodbc
   # if you build from a git repository, pyodbc adds +commit0c0ffee to the wheel version
-  URL https://files.pythonhosted.org/packages/d5/5b/a93f7017d4df84c3971cf60ee935149f12e0d1e111febc67ba2e23015a79/pyodbc-5.1.0.tar.gz
-  URL_HASH SHA256=397feee44561a6580be08cedbe986436859563f4bb378f48224655c8e987ea60
-  DOWNLOAD_NO_PROGRESS ON
+  URL ${PYODBC_SDIST}
   BUILD_IN_SOURCE ON
   DEPENDS wheelBuildEnv ${PYODBC_BUILD_DEPENDS}
   EXCLUDE_FROM_ALL ON
@@ -319,7 +364,8 @@ ExternalProject_Add(
   BUILD_COMMAND ${CMAKE_COMMAND} -E rm -rf <INSTALL_DIR>/*.whl
   COMMAND
     ${CMAKE_COMMAND} -E env --modify PATH=path_list_prepend:${ODBC_CONFIG_DIR}
-    LDFLAGS=${WHEEL_LDFLAGS} -- ${wheelBuildEnv_PYTHON} -m build --wheel --outdir <TMP_DIR>/dist
+    ${WHEEL_BUILD_CONSTRAINTS} LDFLAGS=${WHEEL_LDFLAGS} -- ${wheelBuildEnv_PYTHON} -m build --wheel
+    --outdir <TMP_DIR>/dist
   INSTALL_COMMAND ${CMAKE_COMMAND} -E copy
                   <TMP_DIR>/dist/pyodbc-${PYODBC_WHEEL_VER}-${Python3_WHEEL_ID}.whl <INSTALL_DIR>)
 ExternalProject_Get_Property(pyodbc INSTALL_DIR)
@@ -339,8 +385,6 @@ include_dirs=${BUILD_WHEEL_INCLUDE_DIRS}
 library_dirs=${BUILD_WHEEL_LIBRARY_DIRS}
 ")
 
-set(PYSQLITE3_WHEEL_VER 0.5.2)
-
 ExternalProject_Add(
   pysqlite3
   GIT_REPOSITORY https://github.com/coleifer/pysqlite3.git
@@ -352,8 +396,8 @@ ExternalProject_Add(
   CONFIGURE_COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/pysqlite3-prefix/setup.cfg
                     <SOURCE_DIR>
   BUILD_COMMAND ${CMAKE_COMMAND} -E rm -rf <INSTALL_DIR>/*.whl
-  COMMAND ${CMAKE_COMMAND} -E env LDFLAGS=${WHEEL_LDFLAGS} -- ${wheelBuildEnv_PYTHON} -m build
-          --wheel --outdir <TMP_DIR>/dist
+  COMMAND ${CMAKE_COMMAND} -E env ${WHEEL_BUILD_CONSTRAINTS} LDFLAGS=${WHEEL_LDFLAGS} --
+          ${wheelBuildEnv_PYTHON} -m build --wheel --outdir <TMP_DIR>/dist
   INSTALL_COMMAND
     ${CMAKE_COMMAND} -E copy
     <TMP_DIR>/dist/pysqlite3-${PYSQLITE3_WHEEL_VER}-${Python3_WHEEL_ID}.whl <INSTALL_DIR>)
@@ -364,15 +408,14 @@ list(APPEND WHEEL_LIST ${INSTALL_DIR}/pysqlite3-${PYSQLITE3_WHEEL_VER}-${Python3
 # cryptography wheel
 #
 
-createvirtualenvironment(cryptographyWheelBuildEnv REQUIREMENTS wheel ${CFFI_WHEEL} setuptools_rust)
+createvirtualenvironment(cryptographyWheelBuildEnv REQUIREMENTS wheel ${CFFI_WHEEL} maturin==1.17.3)
 add_dependencies(cryptographyWheelBuildEnv cffi)
 
 include(FindRust)
 find_package(OpenSSL REQUIRED)
-find_package(Rust 1.41 REQUIRED)
+find_package(Rust 1.85 REQUIRED)
 cmake_path(GET RUST_EXECUTABLE PARENT_PATH RUST_DIR)
 
-set(CRYPTOGRAPHY_WHEEL_VER 41.0.4)
 ExternalProject_Add(
   cryptography
   GIT_REPOSITORY https://github.com/pyca/cryptography.git
@@ -382,13 +425,16 @@ ExternalProject_Add(
   DEPENDS cryptographyWheelBuildEnv OpenSSL::SSL OpenSSL::Crypto
   EXCLUDE_FROM_ALL ON
   CONFIGURE_COMMAND ""
-  BUILD_COMMAND ${CMAKE_COMMAND} -E rm -rf <INSTALL_DIR>/*.whl
+  BUILD_COMMAND ${CMAKE_COMMAND} -E rm -rf <INSTALL_DIR>/*.whl <TMP_DIR>/dist
   COMMAND
     ${CMAKE_COMMAND} -E env OPENSSL_LIB_DIR=${CURRENT_PACKAGES_DIR}/lib
     OPENSSL_INCLUDE_DIR=${CURRENT_PACKAGES_DIR}/include LDFLAGS=${WHEEL_LDFLAGS}
     RUSTFLAGS=-C\ link-arg=-Wl,-headerpad_max_install_names --modify
     PATH=path_list_prepend:${RUST_DIR} -- ${cryptographyWheelBuildEnv_PIP} wheel --no-binary :all:
     --no-build-isolation --no-deps --no-index --wheel-dir <TMP_DIR>/dist .
+  COMMAND
+    ${CMAKE_COMMAND} -DPYTHON=${cryptographyWheelBuildEnv_PYTHON_EXE} -DWHEEL_ID=${Python3_WHEEL_ID}
+    -DWHEEL_DIR=<TMP_DIR>/dist -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/retag_wheel.cmake
   INSTALL_COMMAND
     ${CMAKE_COMMAND} -E copy
     <TMP_DIR>/dist/cryptography-${CRYPTOGRAPHY_WHEEL_VER}-${Python3_WHEEL_ID}.whl <INSTALL_DIR>)
@@ -403,13 +449,10 @@ list(APPEND WHEEL_LIST
 createvirtualenvironment(reflinkWheelBuildEnv REQUIREMENTS wheel ${CFFI_WHEEL} pytest-runner)
 add_dependencies(reflinkWheelBuildEnv cffi)
 
-set(REFLINK_WHEEL_VER 0.2.2)
-
+download_sdist(reflink)
 ExternalProject_Add(
   reflink
-  URL https://files.pythonhosted.org/packages/63/47/b503f286378336aa6d2fd3caad10633bb79f3bc6256f1f2f9102dacb3c98/reflink-0.2.2.tar.gz
-  URL_HASH SHA256=882375ee7319275ae5f6a6a1287406365dac1e9643b91ad10e5187d3f84253bd
-  DOWNLOAD_NO_PROGRESS ON
+  URL ${REFLINK_SDIST}
   BUILD_IN_SOURCE ON
   DEPENDS reflinkWheelBuildEnv
   EXCLUDE_FROM_ALL ON
