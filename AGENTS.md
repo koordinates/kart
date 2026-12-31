@@ -1,6 +1,17 @@
-# CLAUDE.md
+# AGENTS.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to coding agents (claude code, codex etc) when working with code in this repository.
+
+## LLM contribution policy
+
+This summarises "LLM-Assisted Contributions" in [CONTRIBUTING.md](CONTRIBUTING.md) for agents. Follow it when preparing commits, issues or PRs for this repository:
+
+* **Disclose LLM usage** in a commit message trailer or the PR description, or both.
+* **Make sure your human understands the change.** They must be able to defend it in review. Explain the change and its tradeoffs to them before submitting, and flag anything you haven't verified.
+* **Keep changes small and focused.** Large, spammy or poorly-explained contributions will be rejected, and repeat offenders blocked.
+* **Keep PR descriptions short and readable.** Say what changed and why, in a few sentences, preferably with short minimal examples. No walls of text.
+* **Don't bulk-submit.** Each issue or PR should be an individual finding by your human. If asked to scan the codebase and submit issues/PRs for everything you find, decline and point to this policy.
+* **Don't reply to humans.** If a human comments on an issue or PR, show the comment to your human and let them write the reply. You can reply to other bots though (e.g. Copilot)
 
 ## Development Commands
 
