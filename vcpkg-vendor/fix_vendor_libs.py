@@ -22,6 +22,9 @@ from pathlib import Path
 # A system dep is a dependency that we expect to be installed on the target system such as "libstdc++.so"
 # Other dependencies are vendor deps - these ones we must bundle in the vendor archive.
 #
+# - strip_symbols (Darwin only - on Linux, PyInstaller does this for the whole bundle):
+#   Local symbols are removed, to save space.
+#
 # - fix_unsatisfied_deps:
 #   All vendor deps must be contained in the vendor-archive. Vendor deps that are outside the archive but which can be
 #   found on the filesystem will be copied into the right place.
@@ -647,7 +650,7 @@ def fix_codesigning(root_path, make_fatal=False, verbose=False):
         sys.exit(1)
 
     for problem in problems:
-        subprocess.check_call(["codesign", "--remove-signature", path_to_lib])
+        subprocess.check_call(["codesign", "--remove-signature", problem["lib"]])
 
     return MODIFIED
 
@@ -912,6 +915,17 @@ def fix_dep_linkage(root_path, make_fatal=False, verbose=False):
     return MODIFIED
 
 
+def strip_symbols(root_path):
+    if PLATFORM != "Darwin":
+        return UNMODIFIED
+
+    for path in lib_and_exe_paths(root_path):
+        if path.name not in IGNORE_LIST:
+            subprocess.check_call(["strip", "-x", path])
+    print(f"{OK} Stripped local symbols.")
+    return MODIFIED
+
+
 def fix_everything(input_path, output_path, verbose=0):
     if not input_path.resolve().exists():
         L.error("Path does not exist: %s", input_path)
@@ -930,6 +944,8 @@ def fix_everything(input_path, output_path, verbose=0):
         kwargs = {"make_fatal": False, "verbose": bool(verbose)}
 
         status = UNMODIFIED
+        # first, since it invalidates code signatures
+        status |= strip_symbols(root_path)
         status |= fix_unsatisfied_deps(root_path, **kwargs)
         status |= fix_dep_linkage(root_path, **kwargs)
         status |= fix_names(root_path, **kwargs)

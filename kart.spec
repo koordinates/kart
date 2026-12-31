@@ -206,6 +206,23 @@ pyi_analysis = Analysis(
     noarchive=False,
 )
 
+# botocore and boto3 have data files for every AWS service. Kart only uses S3; the others
+# here are for getting credentials.
+AWS_SERVICES = {'s3', 'signin', 'sso', 'sso-oidc', 'sts'}
+
+
+def is_unused_aws_data(dest):
+    parts = Path(dest).parts
+    return (
+        len(parts) > 3
+        and parts[0] in ('boto3', 'botocore')
+        and parts[1] == 'data'
+        and parts[2] not in AWS_SERVICES
+    )
+
+
+pyi_analysis.datas = [d for d in pyi_analysis.datas if not is_unused_aws_data(d[0])]
+
 if is_linux or is_darwin:
     pyi_analysis.exclude_system_libraries(
         list_of_exceptions=['libffi*', 'libreadline*']
@@ -237,7 +254,8 @@ pyi_coll = COLLECT(
     pyi_analysis.binaries,
     pyi_analysis.zipfiles,
     pyi_analysis.datas,
-    strip=False,
+    # On macOS this only removes debug info, so fix_vendor_libs.py strips the libraries instead.
+    strip=is_linux,
     upx=False,
     upx_exclude=[],
     name='kart',
