@@ -549,10 +549,9 @@ else()
       "prefix=/"
       "V=1"
       "CC=${CMAKE_C_COMPILER}"
-      # Git 2.47 predates C23; newer glibc/GCC default to a dialect where
-      # C23 keywords/macros like `thread_local` and `unreachable()` collide
-      # with git's own identifiers of the same name. Pin an older C dialect
-      # for git's own build so those aren't reserved.
+      # Git 2.47 predates C23; newer glibc/GCC default to a dialect where C23 keywords/macros like
+      # `thread_local` and `unreachable()` collide with git's own identifiers of the same name. Pin
+      # an older C dialect for git's own build so those aren't reserved.
       "CFLAGS=-std=gnu17"
       "NO_GETTEXT=YesPlease"
       "INSTALL_SYMLINKS=1"
@@ -592,7 +591,8 @@ else()
       ${CMAKE_COMMAND} -E rm -rf <INSTALL_DIR>/share/git-gui <INSTALL_DIR>/share/gitk
       <INSTALL_DIR>/bin/scalar <INSTALL_DIR>/bin/git-cvsserver <INSTALL_DIR>/bin/git-shell
       <INSTALL_DIR>/libexec/git-core/scalar <INSTALL_DIR>/libexec/git-core/git-cvsserver
-      <INSTALL_DIR>/libexec/git-core/git-shell)
+      <INSTALL_DIR>/libexec/git-core/git-shell <INSTALL_DIR>/libexec/git-core/git-daemon
+      <INSTALL_DIR>/libexec/git-core/git-http-backend <INSTALL_DIR>/libexec/git-core/git-imap-send)
   set(GIT_EXECUTABLE "git-prefix/dist/bin/git${CMAKE_EXECUTABLE_SUFFIX}")
   set(GIT_VENV_EXE "bin/git")
 endif()
